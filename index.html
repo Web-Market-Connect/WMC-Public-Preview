@@ -14,6 +14,13 @@
 .sync-all{background:var(--soft);margin-bottom:7px}.sync-options{max-height:300px;overflow:auto;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:5px 0}
 .sync-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;font-size:12px;color:var(--muted)}
 .sync-note{display:block;color:var(--muted);font-size:10px;line-height:1.4;margin-top:10px}
+.sync-overlay{position:fixed;inset:0;background:rgba(10,20,35,.48);display:flex;align-items:center;justify-content:center;padding:18px;z-index:100}
+.sync-dialog{position:relative;background:var(--surface);color:var(--text);width:min(650px,100%);max-height:85vh;overflow:auto;border-radius:14px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.sync-dialog h2{margin:0 36px 8px 0}.sync-close{position:absolute;right:14px;top:10px;font-size:23px}
+.sync-review-row{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line)}
+.sync-review-row small,.sync-history-row small{display:block;color:var(--muted);margin-top:3px}
+.sync-state{font-size:11px;color:var(--muted);white-space:nowrap}.sync-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin:18px 0 10px}
+.sync-dialog>small{color:var(--muted);font-size:11px}.sync-history-row{padding:10px 0;border-bottom:1px solid var(--line)}.sync-history-row span{display:block;color:var(--muted);font-size:11px;margin-top:4px}
 .hidden{display:none!important}.tag{display:inline-block;background:var(--soft);border-radius:6px;padding:3px 7px;font-size:11px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px 9px;border-bottom:1px solid var(--line);white-space:nowrap}th{background:var(--surface2);color:var(--muted)}input,select{background:var(--surface);color:var(--text);border:1px solid var(--line);padding:9px;border-radius:7px}footer{color:var(--muted);font-size:11px;padding:15px 0}@media(max-width:850px){.layout{grid-template-columns:1fr}aside{padding:10px;max-height:none}.nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.nav button{font-size:12px}header{align-items:flex-start;flex-direction:column}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.quick{grid-template-columns:1fr}main{padding:14px 10px}.hero{padding:18px}.hero h1{font-size:21px}}
 </style></head><body>
 <div class="offline">PODGLĄD OFFLINE 1.24.38.15 · dane demonstracyjne · brak połączenia z Allegro i lokalną bazą Windows</div>
@@ -36,7 +43,7 @@
 </div>
 <div class="sync-footer"><span id="syncCount">Zaznaczono: 9 z 9</span><button class="blue" onclick="startPreviewSync()">Dalej</button></div>
 <small class="sync-note">Podgląd UI: wybór zakresu działa demonstracyjnie. Nie uruchamia połączeń ani zmian na Allegro.</small>
-</div></div><button title="Powiadomienia">♧</button><button onclick="go('tasks')">Zadania</button><button title="Ustawienia" onclick="go('settings')">⚙</button><button title="Pomoc" onclick="toast('Pomoc i przewodnik')">?</button></div></header>
+</div></div><button onclick="showSyncHistory()" title="Historia synchronizacji">Historia</button><button title="Powiadomienia">♧</button><button onclick="go('tasks')">Zadania</button><button title="Ustawienia" onclick="go('settings')">⚙</button><button title="Pomoc" onclick="toast('Pomoc i przewodnik')">?</button></div></header>
 <div class="layout"><aside><div class="caption">MENU GŁÓWNE</div><div style="padding:0 7px 12px"><b style="font-size:12px">Znajdź w menu</b><input style="width:100%;margin-top:7px" placeholder="np. faktury, nadaj" oninput="filterNav(this.value)"></div><div class="nav" id="nav">
 <button data-page="home" class="active" onclick="go('home')"><span>▦</span>Pulpit</button>
 <button data-page="catalog" onclick="go('catalog')"><span>▣</span><span>Katalog produktów<small>Szukaj, edytuj i eksportuj produkty</small></span></button>
@@ -63,7 +70,9 @@
 <section id="tasks" class="hidden"><h1>Zadania i błędy</h1><section class="panel"><h2>Kolejka zadań</h2><p>✓ Synchronizacja katalogu <span class="tag">Przykładowe</span></p><p>◷ Aktualizacja cen dostawcy <span class="tag">Przykładowe</span></p><p>○ Kontrola brakujących EAN <span class="tag">Przykładowe</span></p></section></section>
 <section id="settings" class="hidden"><h1>Ustawienia widoku</h1><section class="panel"><h2>Motyw kolorystyczny</h2><div class="toolbar"><button onclick="theme('blue')">Ocean Blue</button><button onclick="theme('emerald')">Emerald</button><button onclick="theme('indigo')">Royal Indigo</button><button onclick="theme('dark')">Ciemny</button></div><p class="muted">Ustawienia dotyczą wyłącznie podglądu.</p></section></section>
 <footer>WebMarketConnect · podgląd publiczny interfejsu · wersja źródłowa UI 1.24.38.15 · brak integracji produkcyjnych</footer>
-</main></div><div id="toast" style="display:none;position:fixed;bottom:18px;right:18px;background:var(--text);color:var(--surface);padding:12px 16px;border-radius:9px;z-index:9"></div>
+</main></div><div id="syncReview" class="sync-overlay hidden"><div class="sync-dialog"><button class="sync-close" onclick="closeSyncReview()">×</button><h2>Podsumowanie synchronizacji</h2><p>Wybrane obszary i przypisane moduły:</p><div id="syncReviewList"></div><div class="sync-dialog-actions"><button onclick="closeSyncReview()">Wróć</button><button class="blue" onclick="savePreviewSyncHistory()">Zapisz w historii podglądu</button></div><small>To jest demonstracja przepływu. Nie pobiera ani nie wysyła danych do Allegro lub hurtowni.</small></div></div>
+<div id="syncHistory" class="sync-overlay hidden"><div class="sync-dialog"><button class="sync-close" onclick="document.getElementById('syncHistory').classList.add('hidden')">×</button><h2>Historia synchronizacji</h2><div id="syncHistoryList"></div><button onclick="document.getElementById('syncHistory').classList.add('hidden')">Zamknij</button></div></div>
+<div id="toast" style="display:none;position:fixed;bottom:18px;right:18px;background:var(--text);color:var(--surface);padding:12px 16px;border-radius:9px;z-index:9"></div>
 <script>
 const names={home:'Pulpit',catalog:'Katalog produktów PRO',prices:'Ceny i marże',import:'Import produktów',offers:'Oferty Allegro',orders:'Zamówienia',shipping:'Wysyłki',suppliers:'Dostawcy i hurtownie',erp:'ERP PRO',tasks:'Zadania i błędy',settings:'Ustawienia'};
 function go(id){document.querySelectorAll('main>section[id]').forEach(s=>s.classList.toggle('hidden',s.id!==id));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));document.getElementById('crumb').textContent=names[id]||id;window.scrollTo(0,0)}
@@ -74,6 +83,39 @@ function filterNav(q){document.querySelectorAll('.nav button').forEach(b=>b.hidd
 function toggleSyncMenu(){const m=document.getElementById('syncMenu');const open=m.classList.contains('hidden');m.classList.toggle('hidden',!open);document.getElementById('syncToggle').setAttribute('aria-expanded',String(open))}
 function toggleAllSync(checked){document.querySelectorAll('.sync-item').forEach(x=>x.checked=checked);syncSelectionChanged()}
 function syncSelectionChanged(){const items=[...document.querySelectorAll('.sync-item')];const selected=items.filter(x=>x.checked).length;document.getElementById('syncAll').checked=selected===items.length;document.getElementById('syncCount').textContent='Zaznaczono: '+selected+' z '+items.length}
-function startPreviewSync(){const selected=[...document.querySelectorAll('.sync-item:checked')].map(x=>x.value);if(!selected.length){toast('Wybierz przynajmniej jeden obszar synchronizacji');return}document.getElementById('syncMenu').classList.add('hidden');document.getElementById('syncToggle').setAttribute('aria-expanded','false');toast('Wybrano '+selected.length+' obszarów. Podgląd nie uruchamia synchronizacji.')}
+const syncRoutes={
+'Katalog produktów i warianty':{page:'catalog',module:'Katalog produktów PRO',available:true},
+'Ceny i marże':{page:'prices',module:'Ceny i marże',available:true},
+'Stany magazynowe':{page:'suppliers',module:'Dostawcy i hurtownie',available:true},
+'Oferty Allegro':{page:'offers',module:'Oferty Allegro',available:true},
+'Zamówienia':{page:'orders',module:'Zamówienia',available:true},
+'Wysyłki i statusy przesyłek':{page:'shipping',module:'Wysyłki',available:true},
+'Dostawcy i hurtownie':{page:'suppliers',module:'Dostawcy i hurtownie',available:true},
+'Finanse, prowizje i opłaty':{page:'erp',module:'ERP PRO – finanse',available:true},
+'Wiadomości, zwroty i reklamacje':{page:null,module:'Obsługa klienta',available:false}
+};
+function startPreviewSync(){
+ const selected=[...document.querySelectorAll('.sync-item:checked')].map(x=>x.value);
+ if(!selected.length){toast('Wybierz przynajmniej jeden obszar synchronizacji');return}
+ document.getElementById('syncMenu').classList.add('hidden');document.getElementById('syncToggle').setAttribute('aria-expanded','false');
+ const list=selected.map(name=>{const r=syncRoutes[name];return '<div class="sync-review-row"><span><b>'+name+'</b><small>'+r.module+'</small></span><span class="sync-state">'+(r.available?'Moduł w podglądzie':'Moduł do podłączenia')+'</span>'+(r.available?'<button onclick="openSyncModule(\''+name.replace(/'/g,"\\\\'")+'\')">Otwórz</button>':'')+'</div>'}).join('');
+ document.getElementById('syncReviewList').innerHTML=list;
+ document.getElementById('syncReview').classList.remove('hidden');
+}
+function openSyncModule(name){const r=syncRoutes[name];if(!r||!r.page){toast('Ten moduł nie jest jeszcze dostępny w podglądzie');return}document.getElementById('syncReview').classList.add('hidden');go(r.page);toast('Otworzono moduł: '+r.module)}
+function closeSyncReview(){document.getElementById('syncReview').classList.add('hidden')}
+function savePreviewSyncHistory(){
+ const selected=[...document.querySelectorAll('.sync-item:checked')].map(x=>x.value);
+ const record={date:new Date().toLocaleString('pl-PL'),items:selected,status:'Podgląd – bez połączenia z usługami'};
+ let history=[];try{history=JSON.parse(localStorage.getItem('wmcSyncHistory')||'[]')}catch(e){}
+ history.unshift(record);localStorage.setItem('wmcSyncHistory',JSON.stringify(history.slice(0,30)));
+ document.getElementById('syncReview').classList.add('hidden');toast('Zapisano demonstracyjny wpis w historii. Nie wykonano synchronizacji.');
+}
+function showSyncHistory(){
+ let history=[];try{history=JSON.parse(localStorage.getItem('wmcSyncHistory')||'[]')}catch(e){}
+ const el=document.getElementById('syncHistoryList');
+ el.innerHTML=history.length?history.map(h=>'<div class="sync-history-row"><b>'+h.date+'</b><small>'+h.items.join(', ')+'</small><span>'+h.status+'</span></div>').join(''):'<p>Brak zapisanych operacji w tej przeglądarce.</p>';
+ document.getElementById('syncHistory').classList.remove('hidden');
+}
 document.addEventListener('click',e=>{const w=document.querySelector('.sync-wrap');if(w&&!w.contains(e.target)){document.getElementById('syncMenu').classList.add('hidden');document.getElementById('syncToggle').setAttribute('aria-expanded','false')}})
 </script></body></html>
