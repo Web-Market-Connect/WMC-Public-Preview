@@ -1,0 +1,25 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+let src=fs.readFileSync(require('node:path').join(__dirname,'..','index.html'),'utf8').split('<script>')[1].split('</script>')[0].split('\nrestoreHomeDemoState();restoreDashboardLayout();applyDashboardLayout();')[0];
+let ctx=vm.createContext({document:{addEventListener(){}},window:{addEventListener(){}},console,assert,Intl,Date});
+let tests=`
+let passed=0;
+const test=(name,fn)=>{fn();passed++;console.log('PASS',name)};
+const check=(x,msg)=>assert.ok(x,msg);
+const eq=(a,b)=>assert.equal(a,b);
+const copy=()=>JSON.parse(JSON.stringify(DATA));
+test('39 modułów, 166 rekordów; prawidłowe kolumny',()=>{eq(Object.keys(DATA).length,39);eq(Object.values(DATA).reduce((a,p)=>a+p.rows.length,0),166);for(const [k,p] of Object.entries(DATA)){check(p.rows.length,k);for(const r of p.rows)eq(r.length,p.cols.length)}});
+test('4 okresy sprzedaży i spójność wykresów',()=>{for(const period of DASHBOARD_PERIODS){const m=computeDashboardMetrics(DATA,period),chart=computeChartData(DATA,m);check(m.paid.every(r=>r[5]==='Opłacone'&&r[6]!=='Anulowane'));check(m.included.length<=m.paid.length);check(m.covered.length<=m.paid.length);eq(chart.buckets.reduce((sum,b)=>sum+b.turnover,0),m.total);eq(chart.buckets.reduce((sum,b)=>sum+(b.result??0),0),m.estimated);eq(chart.products.reduce((sum,b)=>sum+b.turnover,0),m.total);}});
+test('Nieprawidłowa data i cena odrzucone',()=>{eq(demoDay('31.02.2026'),null);eq(demoMoneyCents('błąd'),null);eq(demoMoneyCents(''),null)});
+test('Bilans i minimum ceny PT-3304',()=>{const p=guardAnalyze(DATA,1000).find(x=>x.sku==='PT-3304');eq(p.result,-409);eq(p.recommended,14000);eq(p.status,'critical');const m=guardSimCalculate({price:'140',cost:'112',extra:'0',fee:'10',target:'10'},13900);eq(m.result,1400);eq(m.flags.length,0)});
+test('Minimalna cena, 300 scenariuszy groszowych (porównanie do brute force)',()=>{for(let i=0;i<300;i++){let cost=1+(i*19)%120,extra=i%13,floor=1+i%67,fee=(i*127)%5500,target=(i*83)%3500;let expected=null;for(let p=floor;p<5000;p++){if((p-cost-extra-guardFeeAt(p,fee))*10000>=target*p){expected=p;break}}eq(guardMinPrice(cost,extra,floor,fee,target),expected)}eq(guardMinPrice(100,0,1,7000,3000),null)});
+test('21 alertów i 15 planów, każdy alert tylko raz',()=>{const a=computeAttention(DATA),g=computeRecommendations(DATA);eq(a.length,21);eq(g.length,15);eq(g.filter(x=>x.priority==='urgent').length,4);let keys=g.flatMap(x=>x.alerts.map(x=>x.key));eq(keys.length,a.length);eq(new Set(keys).size,a.length);for(const x of g)for(const y of x.steps)check(DATA[y.module].rows.some(r=>r[0]===y.id&&(y.field===undefined||r[1]===y.field)),y.id)});
+test('Próg marży wspólny dla strażnika, alertów i rekomendacji',()=>{for(let threshold of [0,1000,2500,4000,8000]){const a=computeAttention(DATA,threshold),g=computeRecommendations(DATA,undefined,threshold),p=guardAnalyze(DATA,threshold);eq(a.filter(x=>x.module==='prices').length,p.filter(x=>x.status!=='ok').length);eq(g.flatMap(x=>x.alerts).length,a.length);for(const r of g.filter(x=>x.estimate))eq(r.estimate.targetBp,threshold)}});
+test('Wysłanie / brak płatności nie trafia do kolejki gotowych',()=>{check(DATA.orders.rows.filter(r=>homeOpMatch('orders','ready',r,'orders')).every(r=>r[5]==='Opłacone'));check(!computeRecommendations(DATA).find(x=>x.id==='WMC-DEMO-003').steps.some(s=>s.key.startsWith('ready:')))});
+test('Aktualizacja przesyłki zmniejsza pilność bez modyfikacji wejścia przez kalkulację',()=>{let d=copy();d.shipping.rows.find(r=>r[0]==='DEMO-GEO-00007')[4]='Doręczona';let before=JSON.stringify(d),a=computeAttention(d),g=computeRecommendations(d);eq(g.filter(x=>x.priority==='urgent').length,3);eq(g.find(x=>x.id==='WMC-DEMO-006').priority,'high');eq(JSON.stringify(d),before)});
+test('Monitor: 5 integracji, 11 historii, 6 zadań; lokalna synchronizacja nie usuwa ostrzeżenia',()=>{let m=computeMonitor(DATA,syncHistory);eq(m.connections.length,5);eq(m.sync.length,11);eq(m.queue.length,6);let h=JSON.parse(JSON.stringify(syncHistory));h.prices.unshift(['test','Ceny i marże','Symulacja – nie połączono z usługą']);let x=computeMonitor(DATA,h).sync.find(x=>x.id==='prices');check(x.warning&&x.local)});
+test('Personalizacja: migracja, duplikaty, kolejność i ukrycie',()=>{let l=normalizeDashboardLayout({version:1,sections:[{id:'attention',visible:false},{id:'sales',visible:true},{id:'sales',visible:false},{id:'fake',visible:true}]});eq(l.length,10);eq(l[0].id,'attention');eq(l[0].visible,false);eq(l[1].id,'recommendations');eq(l[2].id,'sales');eq(moveDashboardLayout(l,'sales',-1)[1].id,'sales')});
+test('Eksport CSV: ochrona formuł i cudzysłowów',()=>{eq(csvCell('=1+1'),String.fromCharCode(34,39)+'=1+1'+String.fromCharCode(34));eq(csvCell('a"b'),'"a""b"')});
+test('Walidacja zapisu lokalnego i integralność rekordów po cofnięciu',()=>{const snap=snapshotHomeDemo();check(validateSnapshot(snap,true));snap.rows.orders.pop();eq(validateSnapshot(snap,true),null);eq(validateSnapshot(snap,false).rows.orders.length,10)});
+console.log('PASS GROUPS',passed);
+`;
+vm.runInContext(src+'\n'+tests,ctx,{timeout:10000});
