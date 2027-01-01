@@ -152,7 +152,7 @@ h1{font-size:clamp(23px,2.1vw,30px);margin:0 0 5px;line-height:1.25}.muted{color
 .chart-labels{margin-top:5px;gap:2px;color:var(--muted);font-size:10px;line-height:1.25}
 .chart-x-label{text-align:center;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .chart-note{font-size:10px;line-height:1.45;margin:7px 0;color:var(--muted)}
-.chart-product-list{display:flex;flex-direction:column;gap:3px;margin:8px 0;max-height:225px;overflow-y:auto;padding:0 2px}
+.chart-product-list{display:flex;flex-direction:column;gap:3px;margin:8px 0;max-height:280px;overflow-y:auto;padding:0 2px}
 .chart-product{text-align:left;padding:5px 6px 6px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text);width:100%;min-width:0;display:grid;gap:3px}
 .chart-product:hover{background:var(--surface2);border-color:var(--line)}
 .chart-product-head,.chart-product-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
@@ -201,7 +201,7 @@ h1{font-size:clamp(23px,2.1vw,30px);margin:0 0 5px;line-height:1.25}.muted{color
 <div class="dashboard-kpi-grid" id="dashboardFinance"></div><p class="dashboard-kpi-note">Wynik szacunkowy: obrót brutto minus zakup i prowizje. Przed rozliczeniem VAT, dostawą i pozostałymi kosztami.</p>
 <div class="dashboard-charts" aria-label="Wykresy sprzedaży i rentowności">
 <div class="dashboard-chart-card"><div class="dashboard-chart-heading"><div><h3>Sprzedaż w czasie</h3><p>Według daty zamówienia</p></div><div class="dashboard-chart-modes" id="dashboardChartModes" role="group" aria-label="Rodzaj wykresu"><button type="button" data-chart-mode="money" aria-pressed="true" onclick="setDashboardChartMode('money')">Obrót i wynik</button><button type="button" data-chart-mode="orders" aria-pressed="false" onclick="setDashboardChartMode('orders')">Zamówienia</button></div></div><div id="dashboardDailyChart"></div></div>
-<div class="dashboard-chart-card"><div class="dashboard-chart-heading"><div><h3>Rentowność produktów</h3><p>Wynik szacunkowy i marża według SKU</p></div></div><div id="dashboardProductChart"></div></div>
+<div class="dashboard-chart-card"><div class="dashboard-chart-heading"><div><h3>Rentowność produktów</h3><p>Wynik szacunkowy malejąco i marża według SKU</p></div></div><div id="dashboardProductChart"></div></div>
 </div>
 <div class="attention-center" id="attentionCenter" aria-labelledby="attentionTitle">
 <div class="attention-header"><div><h2 id="attentionTitle">Centrum uwagi</h2><p>Priorytet na podstawie rodzaju problemu i statusu danych demo. Bez rzeczywistych terminów Allegro.</p></div><span class="attention-summary" id="attentionSummary" aria-live="polite"></span></div>
@@ -693,7 +693,7 @@ function computeChartData(data,m){
   }
  }
  for(const p of products.values())p.margin=p.coveredGross>0?p.result/p.coveredGross*100:null;
- return {buckets,products:[...products.values()].sort((a,b)=>b.turnover-a.turnover||a.sku.localeCompare(b.sku,'pl'))};
+ return {buckets,products:[...products.values()].sort((a,b)=>(b.result??-Infinity)-(a.result??-Infinity)||b.turnover-a.turnover||a.sku.localeCompare(b.sku,'pl'))};
 }
 function chartScale(values,integer=false){
  const finite=values.filter(v=>Number.isFinite(v)),low=Math.min(0,...finite),high=Math.max(0,...finite);
